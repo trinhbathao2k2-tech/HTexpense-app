@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Quản lý thu chi</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #e6f3ff;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        h1, h2, h3 {
+            color: #007acc;
+            border-bottom: 2px solid #4da6ff;
+            padding-bottom: 5px;
+        }
+        form {
+            background-color: #ffffff;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        input, select {
+            padding: 8px;
+            margin: 5px 0 10px;
+            width: 100%;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #4da6ff;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #007acc;
+        }
+        table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+            background-color: #f2f2f2;
+            margin-bottom: 30px;
+        }
+        th, td {
+            padding: 10px;
+            border: 1px solid #ccc;
+            text-align: left;
+            word-wrap: break-word;
+        }
+        th {
+            background-color: #4da6ff;
+            color: white;
+        }
+        a {
+            color: #007acc;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        .balance {
+            font-size: 1.2em;
+            background-color: #ffffff;
+            padding: 10px;
+            border-left: 5px solid #4da6ff;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+        .message {
+            padding: 10px;
+            background-color: #d9edf7;
+            border-left: 5px solid #4da6ff;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>💰 Quản lý thu chi cá nhân</h1>
+
+    <div class="balance">Số dư hiện tại: <strong>{{ balance }}</strong></div>
+    {% if message %}
+    <div class="message">{{ message }}</div>
+    {% endif %}
+
+    <h2>🔍 Bộ lọc chi tiêu</h2>
+    <form method="GET">
+        Ngày (YYYY-MM-DD): <input type="text" name="filter_date" value="{{ selected_date }}">
+        Danh mục:
+        <select name="filter_category">
+            <option value="">-- Tất cả --</option>
+            {% for cat in categories %}
+                <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Lọc</button>
+    </form>
+
+    <h2>➖ Thêm chi tiêu</h2>
+    <form method="POST">
+        <input type="hidden" name="add_expense" value="1">
+        Số tiền (nghìn): <input type="number" name="amount" required>
+        Danh mục:
+        <select name="category" required>
+            {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+        </select>
+        Ghi chú: <input type="text" name="note">
+        <button type="submit">Lưu chi tiêu</button>
+    </form>
+
+    <h2>➕ Thêm thu nhập</h2>
+    <form method="POST">
+        <input type="hidden" name="add_income" value="1">
+        Số tiền (nghìn): <input type="number" name="income" required>
+        Danh mục:
+        <select name="income_category" required>
+            {% for cat in income_categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+        </select>
+        Ghi chú: <input type="text" name="income_note">
+        <button type="submit">Lưu thu nhập</button>
+    </form>
+
+    <h2>📉 Danh sách chi tiêu</h2>
+    <table>
+        <tr><th>Thời gian</th><th>Số tiền</th><th>Danh mục</th><th>Ghi chú</th><th>Hành động</th></tr>
+        {% for e in expenses %}
+        <tr>
+            <td>{{ e[0] }}</td>
+            <td>{{ format_vnd(e[1]) }}</td>
+            <td>{{ e[2] }}</td>
+            <td>{{ e[3] }}</td>
+            <td>
+                <a href="{{ url_for('edit_expense', index=loop.index0) }}">Sửa</a> |
+                <a href="{{ url_for('delete_expense', index=loop.index0) }}">Xóa</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <h2>📈 Danh sách thu nhập</h2>
+    <table>
+        <tr><th>Thời gian</th><th>Số tiền</th><th>Danh mục</th><th>Ghi chú</th><th>Hành động</th></tr>
+        {% for i in incomes %}
+        <tr>
+            <td>{{ i[0] }}</td>
+            <td>{{ format_vnd(i[1]) }}</td>
+            <td>{{ i[2] }}</td>
+            <td>{{ i[3] }}</td>
+            <td>
+                <a href="{{ url_for('edit_income', index=loop.index0) }}">Sửa</a> |
+                <a href="{{ url_for('delete_income', index=loop.index0) }}">Xóa</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <h2>📊 Thống kê chi tiêu</h2>
+
+    <h3>🗂 Chi tiêu theo danh mục</h3>
+    <table>
+        <tr><th>Danh mục</th><th>Tổng chi tiêu</th></tr>
+        {% for cat, total in expense_by_category.items() %}
+        <tr>
+            <td>{{ cat }}</td>
+            <td>{{ format_vnd(total) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <h3>📅 Chi tiêu hàng ngày</h3>
+    <table>
+        <tr><th>Ngày</th><th>Tổng chi tiêu</th></tr>
+        {% for date, total in expense_by_day.items() %}
+        <tr>
+            <td>{{ date }}</td>
+            <td>{{ format_vnd(total) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <h3>🗓 Chi tiêu hàng tháng</h3>
+    <table>
+        <tr><th>Tháng</th><th>Tổng chi tiêu</th></tr>
+        {% for month, total in expense_by_month.items() %}
+        <tr>
+            <td>{{ month }}</td>
+            <td>{{ format_vnd(total) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</body>
+</html>
